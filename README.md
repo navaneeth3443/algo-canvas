@@ -6,12 +6,12 @@ AlgoCanvas turns array algorithms into something you can watch: press **Play** t
 
 ## Status
 
-This repository currently contains the starter skeleton: layout shell, playback engine, and algorithm registry. The visualizers are being built milestone by milestone.
+This repository contains the layout shell, playback engine, algorithm registry, and the Two-Pointer Array Reverse visualizer. More algorithms are being built milestone by milestone.
 
 | # | Milestone | Status |
 |---|-----------|--------|
-| [#1](https://github.com/navaneeth3443/algo-canvas/issues/1) | Array stage UI & playback controls (Play, Pause, Step, Reset, Speed) | 🚧 In progress |
-| [#2](https://github.com/navaneeth3443/algo-canvas/issues/2) | Two-Pointer Array Reverse visualizer with live pointer badges | ⏳ Planned |
+| [#1](https://github.com/navaneeth3443/algo-canvas/issues/1) | Array stage UI & playback controls (Play, Pause, Step, Reset, Speed) | ✅ Done |
+| [#2](https://github.com/navaneeth3443/algo-canvas/issues/2) | Two-Pointer Array Reverse visualizer with live pointer badges | ✅ Done |
 | [#3](https://github.com/navaneeth3443/algo-canvas/issues/3) | Duplicate Elements Finder visualizer with synchronized Java code highlight | ⏳ Planned |
 | [#4](https://github.com/navaneeth3443/algo-canvas/issues/4) | GitHub Actions workflow to auto-deploy to GitHub Pages on push to `main` | ⏳ Planned |
 
@@ -50,6 +50,7 @@ Algorithms are generators that yield immutable **step** objects. The engine only
   array:    [42, 17, 93, 8],          // snapshot to render
   active:   [0],                      // highlighted cell indexes
   compare:  [],                       // optional secondary highlight
+  swapped:  [],                       // cells whose values just swapped
   done:     [],                       // settled cell indexes
   pointers: [{ label: "left", index: 0, color: "#a3e635" }],
   codeLine: 4,                        // 1-based line to highlight
