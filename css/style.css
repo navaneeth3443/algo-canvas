@@ -24,6 +24,7 @@
   --pointer: #a3e635;
   --done: #34d399;
   --warn: #fbbf24;
+  --danger: #f87171;
 
   --radius-sm: 8px;
   --radius: 14px;
@@ -135,6 +136,7 @@ a:hover {
 
 .layout {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1.1rem;
   max-width: 1180px;
   margin: 0 auto;
@@ -186,9 +188,63 @@ a:hover {
 
 .select:focus-visible,
 .btn:focus-visible,
-.range:focus-visible {
+.range:focus-visible,
+.text-input:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
+}
+
+.text-input.is-invalid:focus-visible {
+  outline-color: var(--danger);
+}
+
+.field-hint {
+  margin: 0;
+  color: var(--text-faint);
+  font-size: 0.74rem;
+}
+
+.field-error {
+  margin: 0;
+  color: var(--danger);
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.array-field {
+  flex: 1 1 100%;
+}
+
+.array-input-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.text-input {
+  flex: 1 1 14rem;
+  min-width: 0;
+  padding: 0.6rem 0.8rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface-strong);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.text-input::placeholder {
+  color: var(--text-faint);
+}
+
+.text-input.is-invalid {
+  border-color: var(--danger);
+  background: rgba(248, 113, 113, 0.06);
+}
+
+.array-input-row .btn {
+  flex: 0 0 auto;
 }
 
 .controls {
@@ -286,8 +342,24 @@ a:hover {
   font-size: 0.9rem;
 }
 
+.progress {
+  height: 4px;
+  margin: -0.25rem 0 1rem;
+  border-radius: 999px;
+  background: rgba(148, 178, 224, 0.12);
+  overflow: hidden;
+}
+
+.progress-bar {
+  width: 0;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--accent-strong), var(--accent));
+  transition: width 180ms ease;
+}
+
 .stage {
-  padding: 2.5rem 1rem 1.5rem;
+  padding: 1.15rem 1rem 1.5rem;
   border: 1px dashed var(--border);
   border-radius: var(--radius);
   background:
@@ -295,53 +367,31 @@ a:hover {
     linear-gradient(90deg, rgba(148, 178, 224, 0.025) 1px, transparent 1px);
   background-size: 28px 28px;
   overflow-x: auto;
+  scrollbar-color: rgba(148, 178, 224, 0.28) transparent;
+  scrollbar-width: thin;
+}
+
+.stage::-webkit-scrollbar {
+  height: 10px;
+}
+
+.stage::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: rgba(148, 178, 224, 0.28);
 }
 
 .array-wrap {
   position: relative;
+  display: inline-flex;
+  justify-content: center;
   min-width: 100%;
-  padding-top: 3.25rem;
-}
-
-.pointer-layer {
-  position: absolute;
-  inset: 0 0 auto;
-  height: 3.25rem;
-  pointer-events: none;
-}
-
-.pointer {
-  position: absolute;
-  bottom: 0.35rem;
-  transform: translateX(-50%);
-  display: grid;
-  justify-items: center;
-  gap: 0.1rem;
-  color: var(--pointer-color, var(--pointer));
-  font-family: var(--font-mono);
-  font-size: 0.7rem;
-  font-weight: 700;
-  white-space: nowrap;
-  transition: left 260ms ease;
-}
-
-.pointer::after {
-  content: "▼";
-  font-size: 0.8rem;
-  line-height: 1;
-}
-
-.pointer-label {
-  padding: 0.15rem 0.45rem;
-  border: 1px solid currentColor;
-  border-radius: 999px;
-  background: rgba(7, 11, 20, 0.85);
+  padding: 3.5rem 2rem 0.25rem;
 }
 
 .array-stage {
   display: flex;
+  flex: 0 0 auto;
   align-items: stretch;
-  justify-content: center;
   gap: 0.55rem;
   min-height: 6rem;
 }
@@ -359,6 +409,39 @@ a:hover {
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.055), rgba(255, 255, 255, 0.015));
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
   transition: border-color 200ms ease, background 200ms ease, transform 200ms ease;
+}
+
+.cell-pointers {
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  z-index: 2;
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: center;
+  gap: 0.15rem;
+  padding-bottom: 0.4rem;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.cell-pointer {
+  padding: 0.12rem 0.42rem;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  background: rgba(7, 11, 20, 0.9);
+  color: var(--pointer-color, var(--pointer));
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.cell-pointer::after {
+  content: "▾";
+  margin-left: 0.16rem;
+  opacity: 0.8;
 }
 
 .cell-value {
@@ -380,21 +463,49 @@ a:hover {
 .cell.is-active {
   border-color: var(--accent);
   background: linear-gradient(180deg, rgba(34, 211, 238, 0.28), rgba(34, 211, 238, 0.06));
+  box-shadow: 0 0 0 1px rgba(34, 211, 238, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.08);
   transform: translateY(-3px);
 }
 
 .cell.is-compare {
   border-color: var(--warn);
-  background: rgba(251, 191, 36, 0.1);
+  background: rgba(251, 191, 36, 0.12);
+  box-shadow: inset 0 0 0 1px rgba(251, 191, 36, 0.3);
 }
 
 .cell.is-done {
-  border-color: rgba(52, 211, 153, 0.6);
-  background: rgba(52, 211, 153, 0.1);
+  border-color: rgba(52, 211, 153, 0.65);
+  background: rgba(52, 211, 153, 0.12);
+  box-shadow: inset 0 0 0 1px rgba(52, 211, 153, 0.24);
+}
+
+.array-stage.is-dense {
+  gap: 0.4rem;
+}
+
+.array-stage.is-dense .cell {
+  width: 3.5rem;
+  min-width: 3.5rem;
+  padding: 0.75rem 0.3rem 0.55rem;
+}
+
+.array-stage.is-dense .cell-value {
+  font-size: 1.05rem;
+}
+
+.array-stage.is-compact .cell {
+  width: 3rem;
+  min-width: 3rem;
+  padding: 0.65rem 0.2rem 0.5rem;
+  border-radius: var(--radius-sm);
+}
+
+.array-stage.is-compact .cell-value {
+  font-size: 0.92rem;
 }
 
 .stage-empty {
-  margin: 0;
+  margin: 2rem auto;
   color: var(--text-faint);
   font-size: 0.9rem;
   text-align: center;
@@ -427,6 +538,10 @@ a:hover {
 
 .swatch-active {
   background: var(--accent);
+}
+
+.swatch-compare {
+  background: var(--warn);
 }
 
 .swatch-pointer {
@@ -565,13 +680,27 @@ kbd {
     margin-left: 0;
   }
 
-  .array-stage {
-    justify-content: flex-start;
+  .controls {
+    width: 100%;
+  }
+
+  .controls .btn {
+    flex: 1 1 calc(50% - 0.25rem);
+    justify-content: center;
+  }
+
+  .array-input-row .btn {
+    flex: 1 1 auto;
   }
 
   .stage {
     padding-left: 0.5rem;
     padding-right: 0.5rem;
+  }
+
+  .cell {
+    width: 3.6rem;
+    min-width: 3.6rem;
   }
 }
 
@@ -581,5 +710,10 @@ kbd {
   *::after {
     transition-duration: 0.01ms !important;
     animation-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .cell.is-active {
+    transform: none;
   }
 }
