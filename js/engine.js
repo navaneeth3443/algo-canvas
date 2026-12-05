@@ -40,6 +40,7 @@
     note: document.getElementById("stage-note"),
     arrayStage: document.getElementById("array-stage"),
     pointerLayer: document.getElementById("pointer-layer"),
+    statePanel: document.getElementById("state-panel"),
     stageScroll: document.getElementById("stage-scroll"),
     progress: document.getElementById("playback-progress"),
     progressBar: document.getElementById("progress-bar"),
@@ -318,6 +319,7 @@
     const compare = new Set(step.compare || []);
     const done = new Set(step.done || []);
     const swapped = new Set(step.swapped || []);
+    const duplicate = new Set(step.duplicate || []);
 
     step.array.forEach((value, index) => {
       const cell = document.createElement("div");
@@ -328,6 +330,7 @@
       if (active.has(index)) cellStates.push("active");
       if (compare.has(index)) cellStates.push("compare");
       if (swapped.has(index)) cellStates.push("swapped");
+      if (duplicate.has(index)) cellStates.push("duplicate");
       if (done.has(index)) cellStates.push("settled");
 
       const pointers = (step.pointers || []).filter(
@@ -345,6 +348,7 @@
       if (active.has(index)) cell.classList.add("is-active");
       if (compare.has(index)) cell.classList.add("is-compare");
       if (swapped.has(index)) cell.classList.add("is-swapped");
+      if (duplicate.has(index)) cell.classList.add("is-duplicate");
       if (done.has(index)) cell.classList.add("is-done");
 
       const valueEl = document.createElement("span");
@@ -364,6 +368,66 @@
     active.forEach((index) => {
       const cell = els.arrayStage.children[index];
       if (cell) ensureVisible(cell);
+    });
+  }
+
+  function renderTracks(step) {
+    const tracks = step && Array.isArray(step.tracks) ? step.tracks : [];
+
+    if (tracks.length === 0) {
+      els.statePanel.hidden = true;
+      els.statePanel.replaceChildren();
+      return;
+    }
+
+    els.statePanel.replaceChildren();
+    els.statePanel.hidden = false;
+
+    tracks.forEach((track) => {
+      const values = Array.isArray(track.values) ? track.values : [];
+
+      const row = document.createElement("div");
+      row.className = "track";
+      row.dataset.tone = track.tone || "seen";
+
+      const head = document.createElement("div");
+      head.className = "track-head";
+
+      const label = document.createElement("span");
+      label.className = "track-label";
+      label.textContent = track.label || "state";
+
+      const count = document.createElement("span");
+      count.className = "track-count";
+      count.textContent = String(values.length);
+
+      head.append(label, count);
+      row.appendChild(head);
+
+      if (values.length === 0) {
+        const empty = document.createElement("span");
+        empty.className = "track-empty";
+        empty.textContent = "empty";
+        row.appendChild(empty);
+      } else {
+        const list = document.createElement("ul");
+        list.className = "chips";
+        list.setAttribute("aria-label", `${track.label || "state"} values`);
+
+        values.forEach((value, index) => {
+          const chip = document.createElement("li");
+          chip.className = "chip";
+          if (track.fresh && index === values.length - 1) {
+            chip.classList.add("is-fresh");
+          }
+          chip.textContent = String(value);
+          list.appendChild(chip);
+        });
+
+        row.appendChild(list);
+      }
+
+      els.statePanel.appendChild(row);
     });
   }
 
@@ -391,6 +455,7 @@
     const current = total > 0 ? state.index + 1 : 0;
 
     renderArray(step);
+    renderTracks(step);
     renderCode(step ? step.codeLine : null);
 
     els.counter.textContent = total
