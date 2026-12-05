@@ -34,23 +34,48 @@
         </label>
 
         <div class="controls" role="group" aria-label="Playback">
-          <button id="play-btn" class="btn btn-primary" type="button">
+          <button
+            id="play-btn"
+            class="btn btn-primary"
+            type="button"
+            aria-keyshortcuts="Space"
+            title="Play (Space)"
+          >
             <span aria-hidden="true">▶</span> Play
           </button>
-          <button id="pause-btn" class="btn" type="button" disabled>
+          <button
+            id="pause-btn"
+            class="btn"
+            type="button"
+            aria-keyshortcuts="Space"
+            title="Pause (Space)"
+            disabled
+          >
             <span aria-hidden="true">⏸</span> Pause
           </button>
-          <button id="step-btn" class="btn" type="button">
+          <button
+            id="step-btn"
+            class="btn"
+            type="button"
+            aria-keyshortcuts="ArrowRight"
+            title="Step forward (→)"
+          >
             <span aria-hidden="true">⏭</span> Step
           </button>
-          <button id="reset-btn" class="btn" type="button">
+          <button
+            id="reset-btn"
+            class="btn"
+            type="button"
+            aria-keyshortcuts="R"
+            title="Reset (R)"
+          >
             <span aria-hidden="true">↺</span> Reset
           </button>
         </div>
 
         <label class="field speed-field">
           <span class="field-label"
-            >Speed <output id="speed-value" for="speed-range">1.0×</output></span
+            >Speed <output id="speed-value" for="speed-range">1×</output></span
           >
           <input
             id="speed-range"
@@ -60,8 +85,33 @@
             max="3"
             step="0.25"
             value="1"
+            aria-describedby="speed-hint"
           />
+          <span id="speed-hint" class="field-hint">0.25× (slow) to 3× (fast)</span>
         </label>
+
+        <div class="field array-field">
+          <label class="field-label" for="array-input">Array</label>
+          <div class="array-input-row">
+            <input
+              id="array-input"
+              class="text-input"
+              type="text"
+              inputmode="text"
+              autocomplete="off"
+              spellcheck="false"
+              aria-describedby="array-hint array-error"
+            />
+            <button id="apply-array-btn" class="btn" type="button">
+              Apply array
+            </button>
+          </div>
+          <p id="array-hint" class="field-hint">
+            1–32 whole numbers between −9999 and 9999, separated by commas or
+            spaces.
+          </p>
+          <p id="array-error" class="field-error" role="alert" hidden></p>
+        </div>
       </section>
 
       <section class="panel stage-panel" aria-labelledby="stage-heading">
@@ -73,15 +123,27 @@
           </p>
         </div>
 
-        <div class="stage">
+        <div
+          id="playback-progress"
+          class="progress"
+          role="progressbar"
+          aria-label="Playback progress"
+          aria-valuemin="0"
+          aria-valuemax="0"
+          aria-valuenow="0"
+        >
+          <div id="progress-bar" class="progress-bar"></div>
+        </div>
+
+        <div id="stage-scroll" class="stage">
           <div class="array-wrap">
-            <div id="pointer-layer" class="pointer-layer" aria-hidden="true"></div>
             <div id="array-stage" class="array-stage" role="list"></div>
           </div>
         </div>
 
         <ul class="legend" aria-label="Legend">
           <li><span class="swatch swatch-active"></span> Active</li>
+          <li><span class="swatch swatch-compare"></span> Compare</li>
           <li><span class="swatch swatch-pointer"></span> Pointer</li>
           <li><span class="swatch swatch-done"></span> Settled</li>
         </ul>

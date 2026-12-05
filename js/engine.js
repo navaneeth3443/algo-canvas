@@ -15,6 +15,15 @@
   }
 
   const BASE_STEP_DELAY = 900; // ms at 1.0x speed
+  const MIN_SPEED = 0.25;
+  const MAX_SPEED = 3;
+
+  const ARRAY_LIMITS = {
+    minLength: 1,
+    maxLength: 32,
+    minValue: -9999,
+    maxValue: 9999,
+  };
 
   const els = {
     select: document.getElementById("algorithm-select"),
@@ -24,10 +33,15 @@
     reset: document.getElementById("reset-btn"),
     speed: document.getElementById("speed-range"),
     speedValue: document.getElementById("speed-value"),
+    arrayInput: document.getElementById("array-input"),
+    applyArray: document.getElementById("apply-array-btn"),
+    arrayError: document.getElementById("array-error"),
     counter: document.getElementById("step-counter"),
     note: document.getElementById("stage-note"),
     arrayStage: document.getElementById("array-stage"),
-    pointerLayer: document.getElementById("pointer-layer"),
+    stageScroll: document.getElementById("stage-scroll"),
+    progress: document.getElementById("playback-progress"),
+    progressBar: document.getElementById("progress-bar"),
     codeBlock: document.getElementById("code-block"),
     codeFile: document.getElementById("code-file"),
   };
@@ -35,11 +49,13 @@
   const state = {
     key: null,
     algorithm: null,
+    array: AlgoCanvas.DEFAULT_ARRAY.slice(),
     steps: [],
     index: 0,
     playing: false,
     speed: 1,
     timer: null,
+    error: null,
   };
 
   /* ------------------------------------------------------------- helpers -- */
@@ -59,14 +75,146 @@
     }
   }
 
+  function formatSpeed(speed) {
+    const rounded = Number.isInteger(speed)
+      ? String(speed)
+      : speed.toFixed(2).replace(/0+$/, "").replace(/\.$/, "");
+    return `${rounded}×`;
+  }
+
+  function summarizeTokens(tokens) {
+    const shown = tokens.slice(0, 3).map((token) => `"${token}"`);
+    const extra = tokens.length - shown.length;
+    return extra > 0
+      ? `${shown.join(", ")} and ${extra} more`
+      : shown.join(", ");
+  }
+
+  /* -------------------------------------------------------- array input -- */
+
+  function showArrayError(message) {
+    els.arrayError.textContent = message;
+    els.arrayError.hidden = false;
+    els.arrayInput.setAttribute("aria-invalid", "true");
+    els.arrayInput.classList.add("is-invalid");
+  }
+
+  function clearArrayError() {
+    els.arrayError.textContent = "";
+    els.arrayError.hidden = true;
+    els.arrayInput.removeAttribute("aria-invalid");
+    els.arrayInput.classList.remove("is-invalid");
+  }
+
+  function parseArrayInput(raw) {
+    const trimmed = String(raw == null ? "" : raw).trim();
+    if (trimmed.length === 0) {
+      return { error: "Enter at least one number before applying." };
+    }
+
+    const tokens = trimmed.split(/[\s,;]+/).filter(Boolean);
+
+    if (tokens.length > ARRAY_LIMITS.maxLength) {
+      return {
+        error: `Too many values: ${tokens.length}. The limit is ${ARRAY_LIMITS.maxLength}.`,
+      };
+    }
+
+    const values = [];
+    const invalid = [];
+    const outOfRange = [];
+
+    tokens.forEach((token) => {
+      if (!/^[+-]?\d+$/.test(token)) {
+        invalid.push(token);
+        return;
+      }
+
+      const value = Number(token);
+      if (
+        !Number.isSafeInteger(value) ||
+        value < ARRAY_LIMITS.minValue ||
+        value > ARRAY_LIMITS.maxValue
+      ) {
+        outOfRange.push(token);
+        return;
+      }
+
+      values.push(value);
+    });
+
+    if (invalid.length > 0) {
+      return {
+        error: `Use whole numbers only. Check: ${summarizeTokens(invalid)}.`,
+      };
+    }
+
+    if (outOfRange.length > 0) {
+      return {
+        error: `Values must be between ${ARRAY_LIMITS.minValue} and ${ARRAY_LIMITS.maxValue}. Check: ${summarizeTokens(outOfRange)}.`,
+      };
+    }
+
+    if (values.length < ARRAY_LIMITS.minLength) {
+      return { error: "Enter at least one number before applying." };
+    }
+
+    return { values };
+  }
+
+  function applyArrayInput() {
+    const result = parseArrayInput(els.arrayInput.value);
+
+    if (result.error) {
+      showArrayError(result.error);
+      els.arrayInput.focus();
+      return;
+    }
+
+    clearArrayError();
+    state.array = result.values;
+    els.arrayInput.value = result.values.join(", ");
+    loadAlgorithm(state.key || Object.keys(AlgoCanvas.algorithms)[0]);
+  }
+
   /* ------------------------------------------------------------ rendering -- */
+
+  function ensureVisible(cell) {
+    if (!cell || !els.stageScroll) return;
+
+    const pad = 28;
+    const cellRect = cell.getBoundingClientRect();
+    const scrollRect = els.stageScroll.getBoundingClientRect();
+    let delta = 0;
+
+    if (cellRect.left < scrollRect.left + pad) {
+      delta = cellRect.left - (scrollRect.left + pad);
+    } else if (cellRect.right > scrollRect.right - pad) {
+      delta = cellRect.right - (scrollRect.right - pad);
+    }
+
+    if (delta === 0) return;
+
+    els.stageScroll.scrollTo({
+      left: els.stageScroll.scrollLeft + delta,
+      behavior: prefersReducedMotion() ? "auto" : "smooth",
+    });
+  }
 
   function renderArray(step) {
     els.arrayStage.replaceChildren();
 
-    if (!step || !step.array || step.array.length === 0) {
+    const hasArray = Boolean(step && step.array && step.array.length > 0);
+    els.arrayStage.classList.toggle("is-dense", hasArray && step.array.length > 10);
+    els.arrayStage.classList.toggle(
+      "is-compact",
+      hasArray && step.array.length > 18
+    );
+
+    if (!hasArray) {
       const empty = document.createElement("p");
       empty.className = "stage-empty";
+      empty.setAttribute("role", "listitem");
       empty.textContent = "Nothing to visualize yet.";
       els.arrayStage.appendChild(empty);
       return;
@@ -76,14 +224,61 @@
     const compare = new Set(step.compare || []);
     const done = new Set(step.done || []);
 
+    const pointersByIndex = new Map();
+    (step.pointers || []).forEach((pointer) => {
+      if (
+        !pointer ||
+        pointer.index < 0 ||
+        pointer.index >= step.array.length
+      ) {
+        return;
+      }
+      const list = pointersByIndex.get(pointer.index) || [];
+      list.push(pointer);
+      pointersByIndex.set(pointer.index, list);
+    });
+
     step.array.forEach((value, index) => {
       const cell = document.createElement("div");
       cell.className = "cell";
       cell.setAttribute("role", "listitem");
-      cell.setAttribute("aria-label", `Index ${index}, value ${value}`);
+
+      const cellStates = [];
+      if (active.has(index)) cellStates.push("active");
+      if (compare.has(index)) cellStates.push("compare");
+      if (done.has(index)) cellStates.push("settled");
+
+      const pointers = pointersByIndex.get(index) || [];
+      const pointerNames = pointers.map((pointer) => pointer.label);
+
+      let label = `Index ${index}, value ${value}`;
+      if (cellStates.length > 0) label += `, ${cellStates.join(", ")}`;
+      if (pointerNames.length > 0) {
+        label += `, pointer ${pointerNames.join(" and ")}`;
+      }
+      cell.setAttribute("aria-label", label);
+
       if (active.has(index)) cell.classList.add("is-active");
       if (compare.has(index)) cell.classList.add("is-compare");
       if (done.has(index)) cell.classList.add("is-done");
+
+      if (pointers.length > 0) {
+        const pointerWrap = document.createElement("span");
+        pointerWrap.className = "cell-pointers";
+        pointerWrap.setAttribute("aria-hidden", "true");
+
+        pointers.forEach((pointer) => {
+          const badge = document.createElement("span");
+          badge.className = "cell-pointer";
+          badge.textContent = `${pointer.label} · ${index}`;
+          if (pointer.color) {
+            badge.style.setProperty("--pointer-color", pointer.color);
+          }
+          pointerWrap.appendChild(badge);
+        });
+
+        cell.appendChild(pointerWrap);
+      }
 
       const valueEl = document.createElement("span");
       valueEl.className = "cell-value";
@@ -95,29 +290,8 @@
 
       cell.append(valueEl, indexEl);
       els.arrayStage.appendChild(cell);
-    });
-  }
 
-  function renderPointers(step) {
-    els.pointerLayer.replaceChildren();
-    if (!step || !step.pointers || step.array.length === 0) return;
-
-    const count = step.array.length;
-
-    step.pointers.forEach((pointer) => {
-      if (pointer.index < 0 || pointer.index >= count) return;
-
-      const badge = document.createElement("div");
-      badge.className = "pointer";
-      badge.style.left = `${((pointer.index + 0.5) / count) * 100}%`;
-      if (pointer.color) badge.style.setProperty("--pointer-color", pointer.color);
-
-      const label = document.createElement("span");
-      label.className = "pointer-label";
-      label.textContent = `${pointer.label} · ${pointer.index}`;
-
-      badge.appendChild(label);
-      els.pointerLayer.appendChild(badge);
+      if (active.has(index)) ensureVisible(cell);
     });
   }
 
@@ -142,19 +316,30 @@
   function render() {
     const step = currentStep();
     const total = state.steps.length;
+    const current = total > 0 ? state.index + 1 : 0;
 
     renderArray(step);
-    renderPointers(step);
     renderCode(step ? step.codeLine : null);
 
     els.counter.textContent = total
-      ? `Step ${state.index + 1} / ${total}`
+      ? `Step ${current} / ${total}`
       : "Step 0 / 0";
 
-    if (step && step.note) {
+    els.progressBar.style.width = total ? `${(current / total) * 100}%` : "0%";
+    els.progress.setAttribute("aria-valuemax", String(total));
+    els.progress.setAttribute("aria-valuenow", String(current));
+    els.progress.setAttribute(
+      "aria-valuetext",
+      total ? `Step ${current} of ${total}` : "No steps"
+    );
+
+    if (total === 0) {
+      els.note.textContent =
+        state.error || "No steps generated for this algorithm yet.";
+    } else if (step && step.note) {
       els.note.textContent = step.note;
-    } else if (!total) {
-      els.note.textContent = "No steps generated for this algorithm yet.";
+    } else {
+      els.note.textContent = "Ready.";
     }
 
     els.codeFile.textContent =
@@ -167,7 +352,7 @@
     const hasSteps = state.steps.length > 0;
     const atEnd = !hasSteps || state.index >= state.steps.length - 1;
 
-    els.play.disabled = !hasSteps || state.playing || atEnd;
+    els.play.disabled = !hasSteps || state.playing;
     els.pause.disabled = !state.playing;
     els.step.disabled = !hasSteps || state.playing || atEnd;
     els.reset.disabled = !hasSteps || (state.index === 0 && !state.playing);
@@ -183,11 +368,10 @@
       return;
     }
 
-    const delay = prefersReducedMotion()
-      ? 0
-      : BASE_STEP_DELAY / state.speed;
+    const delay = BASE_STEP_DELAY / state.speed;
 
     state.timer = window.setTimeout(() => {
+      state.timer = null;
       if (!state.playing) return;
       advance();
       scheduleNext();
@@ -196,10 +380,12 @@
 
   function play() {
     if (state.steps.length === 0) return;
+
     if (state.index >= state.steps.length - 1) {
       state.index = 0;
       render();
     }
+
     state.playing = true;
     syncControls();
     scheduleNext();
@@ -227,6 +413,7 @@
     pause();
     state.index = 0;
     render();
+    els.stageScroll.scrollTo({ left: 0, behavior: "auto" });
   }
 
   /* -------------------------------------------------------------- loading -- */
@@ -239,13 +426,15 @@
     state.key = key;
     state.algorithm = algorithm;
     state.index = 0;
+    state.error = null;
 
     try {
-      const generated = algorithm.generate(AlgoCanvas.DEFAULT_ARRAY.slice());
+      const generated = algorithm.generate(state.array.slice());
       state.steps = Array.from(generated || []);
     } catch (error) {
       console.error(`AlgoCanvas: failed to build "${key}" steps.`, error);
       state.steps = [];
+      state.error = `Could not build steps for ${algorithm.name}.`;
     }
 
     render();
@@ -261,8 +450,16 @@
   }
 
   function setSpeed(value) {
-    state.speed = Number(value) || 1;
-    els.speedValue.textContent = `${state.speed.toFixed(2).replace(/0$/, "")}×`;
+    const parsed = Number(value);
+    const speed = Number.isFinite(parsed)
+      ? Math.min(MAX_SPEED, Math.max(MIN_SPEED, parsed))
+      : 1;
+
+    state.speed = speed;
+    els.speed.value = String(speed);
+    els.speedValue.textContent = formatSpeed(speed);
+    els.speed.setAttribute("aria-valuetext", `${formatSpeed(speed)} playback speed`);
+
     if (state.playing) scheduleNext();
   }
 
@@ -282,9 +479,31 @@
       setSpeed(event.target.value);
     });
 
+    els.applyArray.addEventListener("click", applyArrayInput);
+
+    els.arrayInput.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        applyArrayInput();
+      }
+    });
+
+    els.arrayInput.addEventListener("input", () => {
+      if (!els.arrayError.hidden) clearArrayError();
+    });
+
     document.addEventListener("keydown", (event) => {
-      const tag = (event.target.tagName || "").toLowerCase();
-      if (tag === "input" || tag === "select" || tag === "textarea") return;
+      const target = event.target;
+      const tag = (target.tagName || "").toLowerCase();
+      const isEditable =
+        tag === "input" ||
+        tag === "select" ||
+        tag === "textarea" ||
+        target.isContentEditable;
+      const isInteractive = isEditable || tag === "button" || tag === "a";
+
+      // Let native controls (typing, Space on a focused button) work normally.
+      if (isInteractive) return;
 
       if (event.code === "Space") {
         event.preventDefault();
@@ -294,8 +513,13 @@
         event.preventDefault();
         stepForward();
       } else if (event.key === "r" || event.key === "R") {
+        event.preventDefault();
         reset();
       }
+    });
+
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden && state.playing) pause();
     });
 
     window.addEventListener("beforeunload", clearTimer);
@@ -304,6 +528,8 @@
   function init() {
     populateSelect();
     bindEvents();
+
+    els.arrayInput.value = state.array.join(", ");
     setSpeed(els.speed.value);
     loadAlgorithm(Object.keys(AlgoCanvas.algorithms)[0]);
   }
