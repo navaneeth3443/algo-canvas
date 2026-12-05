@@ -39,6 +39,7 @@
     counter: document.getElementById("step-counter"),
     note: document.getElementById("stage-note"),
     arrayStage: document.getElementById("array-stage"),
+    pointerLayer: document.getElementById("pointer-layer"),
     stageScroll: document.getElementById("stage-scroll"),
     progress: document.getElementById("playback-progress"),
     progressBar: document.getElementById("progress-bar"),
@@ -57,6 +58,9 @@
     timer: null,
     error: null,
   };
+
+  // Pointer badges persist between renders so CSS can animate their movement.
+  const pointerBadges = new Map();
 
   /* ------------------------------------------------------------- helpers -- */
 
@@ -201,17 +205,107 @@
     });
   }
 
-  function renderArray(step) {
-    els.arrayStage.replaceChildren();
+  function clearPointers() {
+    pointerBadges.forEach((badge) => badge.remove());
+    pointerBadges.clear();
+  }
 
+  function renderPointers(step) {
+    if (!step || !step.array || step.array.length === 0) {
+      clearPointers();
+      return;
+    }
+
+    const cells = els.arrayStage.querySelectorAll(".cell");
+    const validPointers = (step.pointers || []).filter(
+      (pointer) =>
+        pointer &&
+        Number.isInteger(pointer.index) &&
+        pointer.index >= 0 &&
+        pointer.index < step.array.length
+    );
+
+    if (validPointers.length === 0) {
+      clearPointers();
+      return;
+    }
+
+    const pointersByIndex = new Map();
+    validPointers.forEach((pointer) => {
+      const list = pointersByIndex.get(pointer.index) || [];
+      list.push(pointer);
+      pointersByIndex.set(pointer.index, list);
+    });
+
+    const used = new Set();
+    const layerRect = els.pointerLayer.getBoundingClientRect();
+
+    validPointers.forEach((pointer) => {
+      const cell = cells[pointer.index];
+      if (!cell) return;
+
+      const key = pointer.label || `pointer-${pointer.index}`;
+      used.add(key);
+
+      const group = pointersByIndex.get(pointer.index) || [];
+      const position = group.indexOf(pointer);
+      const offset =
+        group.length > 1
+          ? (position - (group.length - 1) / 2) * 26
+          : 0;
+
+      const cellRect = cell.getBoundingClientRect();
+      const left =
+        cellRect.left - layerRect.left + cellRect.width / 2 + offset;
+
+      let badge = pointerBadges.get(key);
+      const isNew = !badge;
+
+      if (isNew) {
+        badge = document.createElement("div");
+        badge.className = "pointer";
+        badge.dataset.pointerLabel = key;
+
+        const label = document.createElement("span");
+        label.className = "pointer-label";
+        badge.appendChild(label);
+
+        pointerBadges.set(key, badge);
+      }
+
+      const label = badge.querySelector(".pointer-label");
+      label.textContent = `${pointer.label || "pointer"} · ${pointer.index}`;
+      badge.style.left = `${left}px`;
+
+      if (pointer.color) {
+        badge.style.setProperty("--pointer-color", pointer.color);
+      } else {
+        badge.style.removeProperty("--pointer-color");
+      }
+
+      if (isNew) els.pointerLayer.appendChild(badge);
+    });
+
+    pointerBadges.forEach((badge, key) => {
+      if (!used.has(key)) {
+        badge.remove();
+        pointerBadges.delete(key);
+      }
+    });
+  }
+
+  function renderArray(step) {
     const hasArray = Boolean(step && step.array && step.array.length > 0);
+
     els.arrayStage.classList.toggle("is-dense", hasArray && step.array.length > 10);
     els.arrayStage.classList.toggle(
       "is-compact",
       hasArray && step.array.length > 18
     );
+    els.arrayStage.replaceChildren();
 
     if (!hasArray) {
+      clearPointers();
       const empty = document.createElement("p");
       empty.className = "stage-empty";
       empty.setAttribute("role", "listitem");
@@ -223,20 +317,7 @@
     const active = new Set(step.active || []);
     const compare = new Set(step.compare || []);
     const done = new Set(step.done || []);
-
-    const pointersByIndex = new Map();
-    (step.pointers || []).forEach((pointer) => {
-      if (
-        !pointer ||
-        pointer.index < 0 ||
-        pointer.index >= step.array.length
-      ) {
-        return;
-      }
-      const list = pointersByIndex.get(pointer.index) || [];
-      list.push(pointer);
-      pointersByIndex.set(pointer.index, list);
-    });
+    const swapped = new Set(step.swapped || []);
 
     step.array.forEach((value, index) => {
       const cell = document.createElement("div");
@@ -246,9 +327,12 @@
       const cellStates = [];
       if (active.has(index)) cellStates.push("active");
       if (compare.has(index)) cellStates.push("compare");
+      if (swapped.has(index)) cellStates.push("swapped");
       if (done.has(index)) cellStates.push("settled");
 
-      const pointers = pointersByIndex.get(index) || [];
+      const pointers = (step.pointers || []).filter(
+        (pointer) => pointer && pointer.index === index
+      );
       const pointerNames = pointers.map((pointer) => pointer.label);
 
       let label = `Index ${index}, value ${value}`;
@@ -260,25 +344,8 @@
 
       if (active.has(index)) cell.classList.add("is-active");
       if (compare.has(index)) cell.classList.add("is-compare");
+      if (swapped.has(index)) cell.classList.add("is-swapped");
       if (done.has(index)) cell.classList.add("is-done");
-
-      if (pointers.length > 0) {
-        const pointerWrap = document.createElement("span");
-        pointerWrap.className = "cell-pointers";
-        pointerWrap.setAttribute("aria-hidden", "true");
-
-        pointers.forEach((pointer) => {
-          const badge = document.createElement("span");
-          badge.className = "cell-pointer";
-          badge.textContent = `${pointer.label} · ${index}`;
-          if (pointer.color) {
-            badge.style.setProperty("--pointer-color", pointer.color);
-          }
-          pointerWrap.appendChild(badge);
-        });
-
-        cell.appendChild(pointerWrap);
-      }
 
       const valueEl = document.createElement("span");
       valueEl.className = "cell-value";
@@ -290,8 +357,13 @@
 
       cell.append(valueEl, indexEl);
       els.arrayStage.appendChild(cell);
+    });
 
-      if (active.has(index)) ensureVisible(cell);
+    renderPointers(step);
+
+    active.forEach((index) => {
+      const cell = els.arrayStage.children[index];
+      if (cell) ensureVisible(cell);
     });
   }
 
