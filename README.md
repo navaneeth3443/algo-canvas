@@ -4,16 +4,31 @@ An interactive, step-by-step array and algorithm visualizer built with **vanilla
 
 AlgoCanvas turns array algorithms into something you can watch: press **Play** to run a visualization, **Step** through one operation at a time, adjust the speed, and follow along with synchronized Java source highlighting and live pointer badges.
 
+## Live demo
+
+**[Open AlgoCanvas →](https://navaneeth3443.github.io/algo-canvas/)**
+
+Every push to `main` is deployed to GitHub Pages by the workflow in [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml) — no build step or manual publishing required.
+
+## How to use it
+
+1. Pick an algorithm from the **Algorithm** menu — Two-Pointer Array Reverse or Duplicate Elements Finder.
+2. Press **Play** to run it, or **Step** to move forward one operation at a time.
+3. Use **Pause** and **Reset** to control playback, and drag **Speed** between 0.25× and 3×.
+4. Type your own values into **Array** (1–32 whole numbers, separated by commas or spaces) and press **Apply array**.
+5. Follow the pointer badges and highlighted cells on the stage, the live `seen` and `duplicates` chips below it, and the matching line in the Java panel.
+6. On Duplicate Elements Finder, the scan index `i` sweeps left to right; each repeated value is highlighted in red and recorded exactly once in the duplicate list.
+
 ## Status
 
-This repository contains the layout shell, playback engine, algorithm registry, the Two-Pointer Array Reverse visualizer, and the Duplicate Elements Finder visualizer. More algorithms are being built milestone by milestone.
+This repository contains the layout shell, playback engine, algorithm registry, the Two-Pointer Array Reverse visualizer, and the Duplicate Elements Finder visualizer. The site is published automatically to GitHub Pages.
 
 | # | Milestone | Status |
 |---|-----------|--------|
 | [#1](https://github.com/navaneeth3443/algo-canvas/issues/1) | Array stage UI & playback controls (Play, Pause, Step, Reset, Speed) | ✅ Done |
 | [#2](https://github.com/navaneeth3443/algo-canvas/issues/2) | Two-Pointer Array Reverse visualizer with live pointer badges | ✅ Done |
 | [#3](https://github.com/navaneeth3443/algo-canvas/issues/3) | Duplicate Elements Finder visualizer with synchronized Java code highlight | ✅ Done |
-| [#4](https://github.com/navaneeth3443/algo-canvas/issues/4) | GitHub Actions workflow to auto-deploy to GitHub Pages on push to `main` | ⏳ Planned |
+| [#4](https://github.com/navaneeth3443/algo-canvas/issues/4) | GitHub Actions workflow to auto-deploy to GitHub Pages on push to `main` | ✅ Done |
 
 ## Run it locally
 
@@ -31,6 +46,9 @@ Then visit <http://localhost:8000>.
 
 ```
 algo-canvas/
+├── .github/
+│   └── workflows/
+│       └── deploy.yml  # GitHub Pages deployment on push to main
 ├── index.html          # App shell: toolbar, stage, code panel
 ├── css/
 │   └── style.css       # Dark workbench theme and layout
