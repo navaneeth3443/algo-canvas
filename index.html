@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>AlgoCanvas — Interactive Array &amp; Algorithm Visualizer</title>
+    <meta
+      name="description"
+      content="Step through arrays and algorithms one operation at a time with live pointers, playback controls, and synchronized code highlighting."
+    />
+    <link rel="stylesheet" href="css/style.css" />
+  </head>
+  <body>
+    <header class="site-header">
+      <a class="brand" href="./" aria-label="AlgoCanvas home">
+        <span class="brand-mark" aria-hidden="true">▦</span>
+        <span>Algo<span class="accent">Canvas</span></span>
+      </a>
+      <p class="tagline">Step through arrays. See the algorithm think.</p>
+      <a
+        class="gh-link"
+        href="https://github.com/navaneeth3443/algo-canvas"
+        target="_blank"
+        rel="noopener noreferrer"
+        >GitHub <span aria-hidden="true">↗</span></a
+      >
+    </header>
+
+    <main class="layout">
+      <section class="panel toolbar" aria-label="Playback controls">
+        <label class="field">
+          <span class="field-label">Algorithm</span>
+          <select id="algorithm-select" class="select"></select>
+        </label>
+
+        <div class="controls" role="group" aria-label="Playback">
+          <button id="play-btn" class="btn btn-primary" type="button">
+            <span aria-hidden="true">▶</span> Play
+          </button>
+          <button id="pause-btn" class="btn" type="button" disabled>
+            <span aria-hidden="true">⏸</span> Pause
+          </button>
+          <button id="step-btn" class="btn" type="button">
+            <span aria-hidden="true">⏭</span> Step
+          </button>
+          <button id="reset-btn" class="btn" type="button">
+            <span aria-hidden="true">↺</span> Reset
+          </button>
+        </div>
+
+        <label class="field speed-field">
+          <span class="field-label"
+            >Speed <output id="speed-value" for="speed-range">1.0×</output></span
+          >
+          <input
+            id="speed-range"
+            class="range"
+            type="range"
+            min="0.25"
+            max="3"
+            step="0.25"
+            value="1"
+          />
+        </label>
+      </section>
+
+      <section class="panel stage-panel" aria-labelledby="stage-heading">
+        <div class="stage-meta">
+          <h2 id="stage-heading" class="visually-hidden">Array stage</h2>
+          <span id="step-counter" class="badge">Step 0 / 0</span>
+          <p id="stage-note" class="stage-note" aria-live="polite">
+            Pick an algorithm and press Play.
+          </p>
+        </div>
+
+        <div class="stage">
+          <div class="array-wrap">
+            <div id="pointer-layer" class="pointer-layer" aria-hidden="true"></div>
+            <div id="array-stage" class="array-stage" role="list"></div>
+          </div>
+        </div>
+
+        <ul class="legend" aria-label="Legend">
+          <li><span class="swatch swatch-active"></span> Active</li>
+          <li><span class="swatch swatch-pointer"></span> Pointer</li>
+          <li><span class="swatch swatch-done"></span> Settled</li>
+        </ul>
+      </section>
+
+      <section class="panel code-panel" aria-labelledby="code-heading">
+        <div class="code-header">
+          <h2 id="code-heading" class="code-title">Java</h2>
+          <span id="code-file" class="code-file">Algorithm.java</span>
+        </div>
+        <pre class="code-block"><code id="code-block">// Algorithm source will appear here.</code></pre>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <p>Built with vanilla HTML, CSS, and JavaScript.</p>
+      <p class="hint">Shortcuts: <kbd>Space</kbd> play/pause · <kbd>→</kbd> step · <kbd>R</kbd> reset</p>
+    </footer>
+
+    <script src="js/algorithms.js" defer></script>
+    <script src="js/engine.js" defer></script>
+  </body>
+</html>

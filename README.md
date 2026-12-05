@@ -1,0 +1,73 @@
+# AlgoCanvas
+
+An interactive, step-by-step array and algorithm visualizer built with **vanilla HTML, CSS, and JavaScript** — no frameworks, no build step.
+
+AlgoCanvas turns array algorithms into something you can watch: press **Play** to run a visualization, **Step** through one operation at a time, adjust the speed, and follow along with synchronized Java source highlighting and live pointer badges.
+
+## Status
+
+This repository currently contains the starter skeleton: layout shell, playback engine, and algorithm registry. The visualizers are being built milestone by milestone.
+
+| # | Milestone | Status |
+|---|-----------|--------|
+| [#1](https://github.com/navaneeth3443/algo-canvas/issues/1) | Array stage UI & playback controls (Play, Pause, Step, Reset, Speed) | 🚧 In progress |
+| [#2](https://github.com/navaneeth3443/algo-canvas/issues/2) | Two-Pointer Array Reverse visualizer with live pointer badges | ⏳ Planned |
+| [#3](https://github.com/navaneeth3443/algo-canvas/issues/3) | Duplicate Elements Finder visualizer with synchronized Java code highlight | ⏳ Planned |
+| [#4](https://github.com/navaneeth3443/algo-canvas/issues/4) | GitHub Actions workflow to auto-deploy to GitHub Pages on push to `main` | ⏳ Planned |
+
+## Run it locally
+
+No install required. Either open `index.html` directly in a browser, or serve the folder:
+
+```bash
+git clone https://github.com/navaneeth3443/algo-canvas.git
+cd algo-canvas
+python3 -m http.server 8000
+```
+
+Then visit <http://localhost:8000>.
+
+## Project structure
+
+```
+algo-canvas/
+├── index.html          # App shell: toolbar, stage, code panel
+├── css/
+│   └── style.css       # Dark workbench theme and layout
+├── js/
+│   ├── algorithms.js   # Algorithm registry + step generators
+│   └── engine.js       # Playback clock and DOM rendering
+├── .gitignore
+└── README.md
+```
+
+## How it works
+
+Algorithms are generators that yield immutable **step** objects. The engine only paints steps — it never mutates the source array.
+
+```js
+{
+  array:    [42, 17, 93, 8],          // snapshot to render
+  active:   [0],                      // highlighted cell indexes
+  compare:  [],                       // optional secondary highlight
+  done:     [],                       // settled cell indexes
+  pointers: [{ label: "left", index: 0, color: "#a3e635" }],
+  codeLine: 4,                        // 1-based line to highlight
+  note:     "Swap a[left] with a[right].",
+  finished: false
+}
+```
+
+To add an algorithm, register an entry with metadata (`name`, `file`, `code`) and a `generate(array)` generator in [`js/algorithms.js`](js/algorithms.js). The engine picks it up automatically.
+
+## Keyboard shortcuts
+
+| Key | Action |
+|-----|--------|
+| <kbd>Space</kbd> | Play / pause |
+| <kbd>→</kbd> | Step forward |
+| <kbd>R</kbd> | Reset |
+
+## License
+
+Not yet defined.
